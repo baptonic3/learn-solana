@@ -7,12 +7,12 @@ pub mod voting_on_solana {
     use super::*;
 
     pub fn init_poll(
-        ctx: Context<InitPoll>, 
-        _poll_id: u64, 
-        name: String, 
-        description: String, 
-        start_time: u64, 
-        end_time: u64
+        ctx: Context<InitPoll>,
+        _poll_id: u64,
+        name: String,
+        description: String,
+        start_time: u64,
+        end_time: u64,
     ) -> Result<()> {
         let poll = &mut ctx.accounts.poll_account;
         poll.poll_name = name;
@@ -25,10 +25,27 @@ pub mod voting_on_solana {
     pub fn initialize_candidate(
         ctx: Context<InitializeCandidate>,
         _poll_id: u64,
-        candidate: String
+        candidate: String,
     ) -> Result<()> {
         ctx.accounts.candidate_account.candidate_name = candidate;
         ctx.accounts.poll_account.poll_option_index += 1;
+        Ok(())
+    }
+
+    pub fn vote(ctx: Context<Vote>, _poll_id: u64, _candidate: String) -> Result<()> {
+        let candidate = &mut ctx.accounts.candidate_account;
+        let current_time = Clock::get()?.unix_timestamp; // unix_timestamp is a i64
+
+        if current_time > (ctx.accounts.poll_account.poll_voting_end as i64) {
+            return Err(ErrorCode::VotingEnded.into());
+        }
+
+        if current_time <= (ctx.accounts.poll_account.poll_voting_start as i64) {
+            return Err(ErrorCode::VotingNotStarted.into());
+        }
+
+        candidate.candidate_votes += 1;
+
         Ok(())
     }
 }
@@ -48,7 +65,7 @@ pub struct InitPoll<'info> {
     )]
     pub poll_account: Account<'info, PollAccount>,
 
-    pub system_program: Program<'info, System>
+    pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
@@ -73,14 +90,35 @@ pub struct InitializeCandidate<'info> {
     )]
     pub candidate_account: Account<'info, CandidateAccount>,
 
-    pub system_program: Program<'info, System>
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(poll_id: u64, candidate: String)]
+pub struct Vote<'info> {
+    #[account(mut)]
+    pub signer: Signer<'info>,
+
+    #[account(
+        mut,
+        seeds = [b"poll".as_ref(), poll_id.to_le_bytes().as_ref()],
+        bump
+    )]
+    pub poll_account: Account<'info, PollAccount>,
+
+    #[account(
+        mut,
+        seeds = [candidate.as_ref(), poll_id.to_le_bytes().as_ref()],
+        bump
+    )]
+    pub candidate_account: Account<'info, CandidateAccount>,
 }
 
 #[account]
-#[derive(InitSpace)]  // calculate the space 
-pub struct PollAccount{ 
+#[derive(InitSpace)] // calculate the space
+pub struct PollAccount {
     #[max_len(32)]
-    pub poll_name: String, // define a max length for a string variable as anchor calculates the space to pay rent 
+    pub poll_name: String, // define a max length for a string variable as anchor calculates the space to pay rent
     #[max_len(280)]
     pub poll_description: String,
     pub poll_voting_start: u64,
@@ -90,8 +128,16 @@ pub struct PollAccount{
 
 #[account]
 #[derive(InitSpace)]
-pub struct CandidateAccount{
+pub struct CandidateAccount {
     #[max_len(32)]
     pub candidate_name: String,
     pub candidate_votes: u64,
+}
+
+#[error_code]
+pub enum ErrorCode {
+    #[msg("Voting has not started yet")]
+    VotingNotStarted,
+    #[msg("Voting has ended")]
+    VotingEnded,
 }
