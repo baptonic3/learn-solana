@@ -6,19 +6,36 @@ declare_id!("Ja4R2WGFe95ze6UkAmsecPg8MBSjs2GTt8G9hBe5c65");
 pub mod voting_on_solana {
     use super::*;
 
-    pub fn init_poll(ctx: Context<InitPoll>, poll_id: u64, name: String, description: String, start_time: u64, end_time: u64) -> Result<()> {
-        let mut poll = ctx.accounts.poll_account;
+    pub fn init_poll(
+        ctx: Context<InitPoll>, 
+        _poll_id: u64, 
+        name: String, 
+        description: String, 
+        start_time: u64, 
+        end_time: u64
+    ) -> Result<()> {
+        let poll = &mut ctx.accounts.poll_account;
         poll.poll_name = name;
         poll.poll_description = description;
         poll.poll_voting_start = start_time;
         poll.poll_voting_end = end_time;
         Ok(())
     }
+
+    pub fn initialize_candidate(
+        ctx: Context<InitializeCandidate>,
+        _poll_id: u64,
+        candidate: String
+    ) -> Result<()> {
+        ctx.accounts.candidate_account.candidate_name = candidate;
+        ctx.accounts.poll_account.poll_option_index += 1;
+        Ok(())
+    }
 }
 
 #[derive(Accounts)]
-#[instruction(poll_id:u64)]
-pub struct InitPoll{
+#[instruction(poll_id: u64)]
+pub struct InitPoll<'info> {
     #[account(mut)]
     pub signer: Signer<'info>,
 
@@ -30,6 +47,31 @@ pub struct InitPoll{
         bump
     )]
     pub poll_account: Account<'info, PollAccount>,
+
+    pub system_program: Program<'info, System>
+}
+
+#[derive(Accounts)]
+#[instruction(poll_id: u64, candidate: String)]
+pub struct InitializeCandidate<'info> {
+    #[account(mut)]
+    pub signer: Signer<'info>,
+
+    #[account(
+        mut,
+        seeds = [b"poll".as_ref(), poll_id.to_le_bytes().as_ref()],
+        bump
+    )]
+    pub poll_account: Account<'info, PollAccount>,
+
+    #[account(
+        init,
+        payer = signer,
+        space = 8 + CandidateAccount::INIT_SPACE,
+        seeds = [candidate.as_ref(), poll_id.to_le_bytes().as_ref()],
+        bump
+    )]
+    pub candidate_account: Account<'info, CandidateAccount>,
 
     pub system_program: Program<'info, System>
 }
