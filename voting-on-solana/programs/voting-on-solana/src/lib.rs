@@ -6,16 +6,39 @@ declare_id!("Ja4R2WGFe95ze6UkAmsecPg8MBSjs2GTt8G9hBe5c65");
 pub mod voting_on_solana {
     use super::*;
 
-    pub fn initialize(ctx: Context<Initialize>) -> Result<()> {
-        initialize::handler(ctx)
+    pub fn init_poll(ctx: Context<InitPoll>, poll_id: u64, name: String, description: String, start_time: u64, end_time: u64) -> Result<()> {
+        let mut poll = ctx.accounts.poll_account;
+        poll.poll_name = name;
+        poll.poll_description = description;
+        poll.poll_voting_start = start_time;
+        poll.poll_voting_end = end_time;
+        Ok(())
     }
 }
 
+#[derive(Accounts)]
+#[instruction(poll_id:u64)]
+pub struct InitPoll{
+    #[account(mut)]
+    pub signer: Signer<'info>,
+
+    #[account(
+        init,
+        payer = signer,
+        space = 8 + PollAccount::INIT_SPACE,
+        seeds = [b"poll".as_ref(), poll_id.to_le_bytes().as_ref()],
+        bump
+    )]
+    pub poll_account: Account<'info, PollAccount>,
+
+    pub system_program: Program<'info, System>
+}
+
 #[account]
-#[derive(InitSpace)]  // calculate the size 
-pub struct PolAccount{ 
+#[derive(InitSpace)]  // calculate the space 
+pub struct PollAccount{ 
     #[max_len(32)]
-    pub poll_name: String, // define a max length for a string variable as anchor calculates the size to pay rent 
+    pub poll_name: String, // define a max length for a string variable as anchor calculates the space to pay rent 
     #[max_len(280)]
     pub poll_description: String,
     pub poll_voting_start: u64,
