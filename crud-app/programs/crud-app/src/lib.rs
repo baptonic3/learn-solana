@@ -14,6 +14,17 @@ pub mod crud_app {
         
         Ok(())
     }
+
+    pub fn update(_ctx: Context<Update>, _title: String, _message: String) -> Result<()> {
+        Ok(())
+    }
+
+    pub fn delete(ctx: Context<Delete>, _title: String, message: String) -> Result<()> {
+        let journal_entry = &mut ctx.accounts.journal_entry;
+        journal_entry.mesasge = message;
+
+        Ok(())
+    }
 }
 
 #[derive(Accounts)]
@@ -31,6 +42,41 @@ pub struct Create<'info> {
     )]
     pub journal_entry: Account<'info, Journal>,
 
+    pub system_program: Program<'info, System> 
+}
+
+#[derive(Accounts)]
+#[instruction(title: String)]
+pub struct Update<'info> {
+    #[account(mut)]
+    pub owner: Signer<'info>,
+
+    #[account(
+        mut,
+        seeds = [title.as_bytes(), owner.key().as_ref()],
+        bump,
+        realloc =  8 + Journal::INIT_SPACE,
+        realloc::payer = owner,
+        realloc::zero = true,
+    )]
+    pub journal_entry: Account<'info, Journal>,
+
+    pub system_program: Program<'info, System> 
+}
+
+#[derive(Accounts)]
+#[instruction(title: String)]
+pub struct Delete<'info> {
+    #[account(mut)]
+    pub owner: Signer<'info>,
+
+    #[account(
+        mut,
+        seeds = [title.as_bytes(), owner.key().as_ref()],
+        bump,
+        close = owner,
+    )]
+    pub journal_entry: Account<'info, Journal>,
 
     pub system_program: Program<'info, System> 
 }
