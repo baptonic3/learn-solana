@@ -1,13 +1,4 @@
-pub mod constants;
-pub mod error;
-pub mod instructions;
-pub mod state;
-
 use anchor_lang::prelude::*;
-
-pub use constants::*;
-pub use instructions::*;
-pub use state::*;
 
 declare_id!("FGbC23CwF4SPEjxJUFSc7dshwhYj2Unu5VScxte4xv8L");
 
@@ -15,11 +6,41 @@ declare_id!("FGbC23CwF4SPEjxJUFSc7dshwhYj2Unu5VScxte4xv8L");
 pub mod crud_app {
     use super::*;
 
-    pub fn initialize(ctx: Context<Initialize>) -> Result<()> {
-        crate::instructions::initialize::handle_initialize(ctx)
+    pub fn create(ctx: Context<Create>, title: String, message: String) -> Result<()> {
+        let journal_entry = &mut ctx.accounts.journal_entry;
+        journal_entry.owner = ctx.accounts.owner.key();
+        journal_entry.title = title;
+        journal_entry.mesasge = message;
+        
+        Ok(())
     }
+}
 
-    pub fn increment(ctx: Context<Increment>) -> Result<()> {
-        crate::instructions::increment::handle_increment(ctx)
-    }
+#[derive(Accounts)]
+#[instruction(title: String)]
+pub struct Create<'info> {
+    #[account(mut)]
+    pub owner: Signer<'info>,
+
+    #[account(
+        init,
+        payer = owner,
+        space = 8 + Journal::INIT_SPACE,
+        seeds = [title.as_bytes(), owner.key().as_ref()],
+        bump
+    )]
+    pub journal_entry: Account<'info, Journal>,
+
+
+    pub system_program: Program<'info, System> 
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Journal {
+    pub owner: Pubkey,
+    #[max_len(50)]
+    pub title: String,
+    #[max_len(200)]
+    pub mesasge: String,
 }
