@@ -1,6 +1,7 @@
 use anchor_lang::prelude::*;
 
 use crate::state::Escrow;
+use crate::error::EscrowError;
 use anchor_spl::{
     associated_token::AssociatedToken,
     token_interface::{transfer_checked, Mint, TokenAccount, TokenInterface, TransferChecked},
@@ -82,6 +83,9 @@ impl<'info> Make<'info> {
 }
 
 pub fn handler(ctx: Context<Make>, seed: u64, receive: u64, amount: u64) -> Result<()> {
+    require_gt!(receive, 0, EscrowError::InvalidAmount);
+    require_gt!(amount, 0, EscrowError::InvalidAmount);
+
     ctx.accounts
         .populate_escrow(seed, receive, ctx.bumps.escrow)?;
     ctx.accounts.deposit_tokens(amount)?;
