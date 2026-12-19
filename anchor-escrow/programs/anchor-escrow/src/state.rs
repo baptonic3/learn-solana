@@ -1,8 +1,12 @@
 use anchor_lang::prelude::*;
 
-#[account]
+#[account(discriminator = 1)] // custom 1 byte discriminator that is used to identify an account
 #[derive(InitSpace)]
-pub struct Counter {
-    pub count: u64,
-    pub authority: Pubkey,
+pub struct Escrow {
+    pub seed: u64,
+    pub maker: Pubkey,
+    pub mint_a: Pubkey,
+    pub mint_b: Pubkey,
+    pub receive: u64,
+    pub bump: u8,
 }
